@@ -1,0 +1,304 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YA Faktura – Panel użytkownika</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+    body { background-color: #f1f3f6; color: #333; }
+    header {
+      background-color: #1e40af;
+      color: white;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { font-size: 1.5rem; }
+    nav a {
+      color: white;
+      margin-left: 1.5rem;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    nav a:hover { text-decoration: underline; }
+    .container {
+      max-width: 1100px;
+      margin: 2rem auto;
+      background: white;
+      padding: 2rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    h2 { margin-bottom: 1rem; font-size: 1.3rem; color: #1e40af; }
+    label { font-weight: 600; margin-top: 1rem; display: block; }
+    input, select, button {
+      width: 100%;
+      padding: 0.6rem;
+      margin-top: 0.4rem;
+      margin-bottom: 1rem;
+      font-size: 1rem;
+    }
+    button {
+      background-color: #1e40af;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+    button:hover { background-color: #3746b4; }
+    .flex { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .flex > div { flex: 1 1 45%; }
+    .table-wrapper { margin-top: 2rem; overflow-x: auto; }
+    table {
+      width: 100%; border-collapse: collapse; margin-top: 1rem;
+    }
+    th, td {
+      padding: 0.8rem; border: 1px solid #ccc; text-align: left;
+    }
+    th { background: #f1f3f6; font-weight: 600; }
+    .footer-summary {
+      margin-top: 2rem;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>YA Faktura</h1>
+    <nav>
+      <a href="#">Faktury</a>
+      <a href="#">Raporty</a>
+      <a href="#">Ustawienia</a>
+    </nav>
+  </header>
+  <div class="container">
+    <h2>Nowa faktura</h2>
+    <div class="flex">
+      <div>
+        <label>NIP</label>
+        <input id="nip" type="text" placeholder="1234567890" />
+        <label>Nazwa firmy</label>
+        <input id="sellerName" type="text" placeholder="Twoja firma sp. z o.o." />
+        <label>Adres</label>
+        <input id="sellerAddress" type="text" placeholder="ul. Główna 1, 00-000 Miasto" />
+        <label>Logo firmy (opcjonalnie)</label>
+        <input id="logoInput" type="file" accept="image/*" />
+      </div>
+      <div>
+        <label>Klient</label>
+        <input id="clientName" type="text" placeholder="Nazwa klienta" />
+        <label>Adres klienta</label>
+        <input id="clientAddress" type="text" placeholder="Adres klienta" />
+        <label>Waluta</label>
+        <select id="currency">
+          <option value="PLN">PLN</option>
+          <option value="EUR">EUR</option>
+          <option value="USD">USD</option>
+        </select>
+      </div>
+    </div>
+
+    <h2>Pozycje faktury</h2>
+    <div class="flex">
+      <div>
+        <label>Opis</label>
+        <input id="desc" type="text" placeholder="np. Usługa transportowa" />
+      </div>
+      <div>
+        <label>Ilość</label>
+        <input id="qty" type="number" placeholder="1" />
+      </div>
+      <div>
+        <label>Cena netto</label>
+        <input id="price" type="number" placeholder="100.00" />
+      </div>
+      <div>
+        <label>VAT</label>
+        <select id="vat">
+          <option value="23">23%</option>
+          <option value="8">8%</option>
+          <option value="5">5%</option>
+          <option value="0">0%</option>
+          <option value="zw">ZW</option>
+        </select>
+      </div>
+      <div>
+        <label>Rabat (%)</label>
+        <input id="discount" type="number" placeholder="0" />
+      </div>
+    </div>
+    <button onclick="generatePDF()">Generuj fakturę PDF</button>
+
+    <div class="table-wrapper">
+      <h2>Historia faktur</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Nr faktury</th>
+            <th>Kwota netto</th>
+            <th>VAT</th>
+            <th>Brutto</th>
+            <th>Waluta</th>
+          </tr>
+        </thead>
+        <tbody id="historyTable">
+          <tr><td colspan="6">Brak danych</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer-summary" id="summary">
+      Suma netto: 0.00 PLN &nbsp;&nbsp; Suma VAT: 0.00 PLN &nbsp;&nbsp; Suma brutto: 0.00 PLN
+    </div>
+
+    <div style="margin-top:2rem">
+      <h2>Filtruj historię</h2>
+      <label>Miesiąc</label>
+      <select id="filterMonth">
+        <option value="">Wszystkie</option>
+        <option value="01">Styczeń</option>
+        <option value="02">Luty</option>
+        <option value="03">Marzec</option>
+        <option value="04">Kwiecień</option>
+        <option value="05">Maj</option>
+        <option value="06">Czerwiec</option>
+        <option value="07">Lipiec</option>
+        <option value="08">Sierpień</option>
+        <option value="09">Wrzesień</option>
+        <option value="10">Październik</option>
+        <option value="11">Listopad</option>
+        <option value="12">Grudzień</option>
+      </select>
+      <label>Rok</label>
+      <input id="filterYear" type="number" placeholder="np. 2025" />
+      <button onclick="filterInvoices()">Zastosuj filtr</button>
+      <button onclick="exportCSV()">Eksportuj do CSV</button>
+    </div>
+  </div>
+
+  <script>
+    let logoBase64 = null;
+    const faktury = [];
+
+    document.getElementById('logoInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        logoBase64 = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    async function generatePDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      if (logoBase64) {
+        doc.addImage(logoBase64, 'PNG', 10, 10, 40, 20);
+      }
+
+      const sellerName = document.getElementById('sellerName').value;
+      const sellerAddress = document.getElementById('sellerAddress').value;
+      const clientName = document.getElementById('clientName').value;
+      const clientAddress = document.getElementById('clientAddress').value;
+      const desc = document.getElementById('desc').value;
+      const qty = parseFloat(document.getElementById('qty').value);
+      const price = parseFloat(document.getElementById('price').value);
+      const vat = document.getElementById('vat').value;
+      const currency = document.getElementById('currency').value;
+      const discount = parseFloat(document.getElementById('discount').value || 0);
+
+      const discountedPrice = price - (price * discount / 100);
+      const netto = qty * discountedPrice;
+      const vatAmount = vat === 'zw' ? 0 : (netto * parseFloat(vat) / 100);
+      const brutto = netto + vatAmount;
+
+      doc.setFontSize(16);
+      doc.text("Faktura VAT", 105, 20, null, null, "center");
+      doc.setFontSize(11);
+      doc.text(`Data: ${new Date().toLocaleDateString()}`, 10, 35);
+      doc.text(`Sprzedawca: ${sellerName}`, 10, 45);
+      doc.text(`Adres: ${sellerAddress}`, 10, 52);
+
+      doc.text(`Nabywca: ${clientName}`, 10, 65);
+      doc.text(`Adres: ${clientAddress}`, 10, 72);
+
+      doc.text("Pozycje faktury:", 10, 85);
+      doc.text(`Opis: ${desc}`, 10, 92);
+      doc.text(`Ilość: ${qty}`, 10, 99);
+      doc.text(`Cena netto: ${discountedPrice.toFixed(2)} ${currency}`, 10, 106);
+      doc.text(`VAT: ${vat}%`, 10, 113);
+      doc.text(`Rabat: ${discount}%`, 10, 120);
+      doc.setFontSize(12);
+      doc.text(`Razem netto: ${netto.toFixed(2)} ${currency}`, 10, 135);
+      doc.text(`VAT: ${vatAmount.toFixed(2)} ${currency}`, 10, 142);
+      doc.text(`Razem brutto: ${brutto.toFixed(2)} ${currency}`, 10, 149);
+
+      doc.save(`faktura_${Date.now()}.pdf`);
+
+      const table = document.getElementById('historyTable');
+      if (table.querySelector('td')?.innerText === 'Brak danych') table.innerHTML = '';
+      const row = table.insertRow();
+      row.innerHTML = `
+        <td>${new Date().toLocaleDateString()}</td>
+        <td>FV-${Date.now()}</td>
+        <td>${netto.toFixed(2)}</td>
+        <td>${vatAmount.toFixed(2)}</td>
+        <td>${brutto.toFixed(2)}</td>
+        <td>${currency}</td>`;
+
+      faktury.push({ date: new Date(), netto, vatAmount, brutto, currency });
+      updateSummary(faktury);
+    }
+
+    function updateSummary(filtered = faktury) {
+      let sumNetto = 0, sumVAT = 0, sumBrutto = 0;
+      filtered.forEach(f => {
+        sumNetto += f.netto;
+        sumVAT += f.vatAmount;
+        sumBrutto += f.brutto;
+      });
+      document.getElementById("summary").innerHTML = `
+        Suma netto: ${sumNetto.toFixed(2)} PLN &nbsp;&nbsp;
+        Suma VAT: ${sumVAT.toFixed(2)} PLN &nbsp;&nbsp;
+        Suma brutto: ${sumBrutto.toFixed(2)} PLN`;
+    }
+
+    function filterInvoices() {
+      const m = document.getElementById("filterMonth").value;
+      const y = document.getElementById("filterYear").value;
+      const filtered = faktury.filter(f => {
+        const d = f.date;
+        const mm = (d.getMonth() + 1).toString().padStart(2, '0');
+        const yyyy = d.getFullYear().toString();
+        return (!m || mm === m) && (!y || yyyy === y);
+      });
+      updateSummary(filtered);
+    }
+
+    function exportCSV() {
+      const rows = ["Data;Netto;VAT;Brutto;Waluta"];
+      faktury.forEach(f => {
+        rows.push(`${f.date.toLocaleDateString()};${f.netto.toFixed(2)};${f.vatAmount.toFixed(2)};${f.brutto.toFixed(2)};${f.currency}`);
+      });
+      const csvContent = rows.join("\n");
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", "faktury.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
